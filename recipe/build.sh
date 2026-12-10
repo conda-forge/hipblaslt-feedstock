@@ -67,5 +67,8 @@ cmake -GNinja ${CMAKE_ARGS} \
 cmake --build ./build --parallel "${CPU_COUNT}"
 cmake --install ./build
 
+# Drop build artifacts before rattler-build snapshots the staging work directory.
+rm -rf ./build
+
 rm -f -- "${BUILD_PREFIX}/bin/amdclang++"
 rm -f -- "${BUILD_PREFIX}/bin/amdclang"

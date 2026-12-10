@@ -11,3 +11,7 @@ conda_build:
 conda_forge_output_validation: true
 github_actions:
   timeout_minutes: 2880  # 48 hours
+workflow_settings:
+  pagefile_size:
+    - value: 16
+      os: linux

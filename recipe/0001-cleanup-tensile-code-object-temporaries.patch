@@ -1,0 +1,45 @@
+Delete temporary .co.raw files after compression and unlink .o files once all
+code objects referencing them have been linked, keeping peak disk usage bounded
+during multi-architecture builds.
+
+--- a/tensilelite/Tensile/Toolchain/Assembly.py
++++ b/tensilelite/Tensile/Toolchain/Assembly.py
+@@ -76,6 +76,8 @@
+     for k in kernels:
+       archKernelMap[tuple(k['ISA'])].append(k)
+ 
++    objRefCount = collections.Counter()
++    workItems = []
+     coFiles = []
+     for arch, archKernels in archKernelMap.items():
+       if len(archKernels) == 0:
+@@ -93,12 +95,22 @@
+           coFileMap[asmDir / (coName + extCoRaw)].add(str(asmDir / (kernel["BaseName"] + extObj)))
+ 
+       for coFileRaw, objFiles in coFileMap.items():
+-        linker(objFiles, str(coFileRaw))
+-        coFile = destDir / coFileRaw.name.replace(extCoRaw, extCo)
+-        if compress:
+-          bundler.compress(str(coFileRaw), str(coFile), gfx)
+-        else:
+-          shutil.move(coFileRaw, coFile)
+-        coFiles.append(coFile)
++        workItems.append((gfx, coFileRaw, objFiles))
++        for obj in set(objFiles):
++          objRefCount[obj] += 1
+ 
++    for gfx, coFileRaw, objFiles in workItems:
++      linker(objFiles, str(coFileRaw))
++      coFile = destDir / coFileRaw.name.replace(extCoRaw, extCo)
++      if compress:
++        bundler.compress(str(coFileRaw), str(coFile), gfx)
++        coFileRaw.unlink()
++      else:
++        shutil.move(coFileRaw, coFile)
++      for obj in set(objFiles):
++        objRefCount[obj] -= 1
++        if objRefCount[obj] == 0:
++          Path(obj).unlink(missing_ok=True)
++      coFiles.append(coFile)
++
+     return coFiles
